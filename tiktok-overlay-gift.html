@@ -410,41 +410,19 @@ function renderMemeCarousel() {
 }
 
 function initGalleryStorage() {
-    // Chave v2 para iniciar com o progresso correto sem herdar os valores
-    // que o código antigo estava gravando incorretamente.
-    const storageKey = "gallery_progress_data_v2";
-    const initialProgress = {
-        rosa: 8,
-        maos_fazendo_coracao: 4,
-        rosquinha: 1
-    };
-
-    let savedProgress = {};
-
-    try {
-        savedProgress = JSON.parse(localStorage.getItem(storageKey) || "null") || {};
-    } catch (error) {
-        console.warn("Progresso da galeria inválido; recriando dados.", error);
-        savedProgress = {};
-    }
-
+    // Nova chave para iniciar todos os presentes zerados.
+    // Os novos recebimentos serão salvos normalmente a partir daqui.
+    const storageKey = "gallery_progress_data_v3";
     const progressData = {};
 
-    // Usa o progresso salvo quando existir. Na primeira abertura, começa
-    // com 8 Rosas, 4 Mãos fazendo coração, 1 Rosquinha e os demais em zero.
     CONFIG.galleryGifts.forEach(item => {
-        const fallback = initialProgress[item.key] ?? 0;
-        const value = Number(savedProgress[item.key] ?? fallback);
-
-        progressData[item.key] = Number.isFinite(value)
-            ? Math.min(item.max, Math.max(0, Math.floor(value)))
-            : fallback;
+        progressData[item.key] = 0;
     });
 
     try {
         localStorage.setItem(storageKey, JSON.stringify(progressData));
     } catch (error) {
-        console.warn("Não foi possível salvar o progresso da galeria.", error);
+        console.warn("Não foi possível zerar/salvar o progresso da galeria.", error);
     }
 }
 
@@ -452,7 +430,7 @@ function renderGalleryCarousel() {
     const track = document.getElementById("gallery-track");
     track.innerHTML = "";
 
-    const galleryProgress = JSON.parse(localStorage.getItem("gallery_progress_data_v2")) || {};
+    const galleryProgress = JSON.parse(localStorage.getItem("gallery_progress_data_v3")) || {};
     const fullGallery = [...CONFIG.galleryGifts, ...CONFIG.galleryGifts];
 
     fullGallery.forEach(item => {
@@ -651,7 +629,7 @@ function processarEventoWebSocket(raw) {
         );
 
         if (targetGift) {
-            const storageKey = "gallery_progress_data_v2";
+            const storageKey = "gallery_progress_data_v3";
             const galleryProgress = JSON.parse(localStorage.getItem(storageKey)) || {};
             const currentQty = galleryProgress[targetGift.key] || 0;
 
