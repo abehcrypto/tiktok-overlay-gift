@@ -377,6 +377,17 @@ const CONFIG = {
 
 const overlayVideo = document.getElementById("overlay-video");
 const video = document.getElementById("video");
+
+// AUMENTO DE VOLUME DOS MEMES: 2.5 = 250% do volume original.
+// O volume nativo fica no máximo e o ganho extra é aplicado pelo Web Audio.
+video.volume = 1.0;
+const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+const videoGain = audioContext.createGain();
+const videoSource = audioContext.createMediaElementSource(video);
+videoGain.gain.value = 2.5;
+videoSource.connect(videoGain);
+videoGain.connect(audioContext.destination);
+
 const canvas = document.getElementById("chroma-canvas");
 const ctx = canvas.getContext("2d", { willReadFrequently: true });
 const audioDefault = document.getElementById("audio-default");
@@ -520,6 +531,10 @@ async function processQueue() {
                 video.style.display = "block";
             }
 
+            // Retoma o áudio antes de iniciar cada meme.
+            if (audioContext.state === "suspended") {
+                await audioContext.resume();
+            }
             await video.play();
 
             if (item.chroma) {
