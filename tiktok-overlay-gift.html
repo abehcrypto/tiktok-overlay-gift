@@ -410,19 +410,24 @@ function renderMemeCarousel() {
 }
 
 function initGalleryStorage() {
-    // Nova chave para iniciar todos os presentes zerados.
-    // Os novos recebimentos serão salvos normalmente a partir daqui.
+    // Mantém o progresso já salvo dos demais presentes e atualiza as rosas para 8/8.
     const storageKey = "gallery_progress_data_v3";
-    const progressData = {};
-
-    CONFIG.galleryGifts.forEach(item => {
-        progressData[item.key] = 0;
-    });
 
     try {
+        const progressData = JSON.parse(localStorage.getItem(storageKey)) || {};
+
+        CONFIG.galleryGifts.forEach(item => {
+            if (progressData[item.key] === undefined) {
+                progressData[item.key] = 0;
+            }
+        });
+
+        // As oito rosas já estão iluminadas.
+        progressData.rosa = 8;
+
         localStorage.setItem(storageKey, JSON.stringify(progressData));
     } catch (error) {
-        console.warn("Não foi possível zerar/salvar o progresso da galeria.", error);
+        console.warn("Não foi possível atualizar o progresso da galeria.", error);
     }
 }
 
