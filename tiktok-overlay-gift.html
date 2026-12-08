@@ -329,14 +329,13 @@ const CONFIG = {
         { name: "Sebastian", image: "rosquinha.png" },
         { name: "Susto", image: "chapéu_e_bigode.png" },
         { name: "Gato Jackson", image: "gato_assustador.png" },
-        { name: "Gemidão", image: "Muito_Fofo.png" },
         { name: "FAH", image: "Fogos_de_artif_cio_efeito_aranha.png" },
         { name: "Lion Drougs", image: "Leão.png" },
         { name: "James Docks", image: "Capybara.png" },
         { name: "hã?", image: "Incrivel gatinho.png" },
         { name: "cool", image: "cool.png" },
         { name: "heart", image: "corações.png" },
-        { name: "Tobey Emo", image: "Perfume.png" }
+        { name: "Tobey Emo", image: "LIVE_FEST_26.png" }
     ],
 
     memeRules: [
@@ -345,14 +344,13 @@ const CONFIG = {
         { keywords: ["rosquinha", "donut", "doughnut", "5879"], video: "sebastian.mp4", fullscreen: false, chroma: false },
         { keywords: ["mãos fazendo coração", "maos fazendo coracao", "mãos_fazendo_coração", "maos_fazendo_coracao", "finger heart", "finger_heart", "5487"], video: "menino_de_pau.mp4", fullscreen: false, chroma: false },
         { keywords: ["gato assustador", "gato", "cat", "12631"], video: "gato.mp4", fullscreen: true, chroma: false },
-        { keywords: ["muito fofo", "muito_fofo", "9355"], video: "ambulancia gemidão.mp4", fullscreen: false, chroma: false },
         { keywords: ["fogos de artifício efeito aranha", "fogos de artificio efeito aranha", "fogos_de_artif_cio_efeito_aranha", "fogos_de_artificio_efeito_aranha", "wave firework", "wavefirework", "fogos", "aranha", "15100"], video: "fah.mp4", fullscreen: false, chroma: false },
         { keywords: ["leão", "leao", "lion", "6369"], video: "sorrisão lion.mp4", fullscreen: false, chroma: false },
         { keywords: ["capivara", "capybara", "14488"], video: "docks de olho.mp4", fullscreen: false, chroma: false },
         { keywords: ["incrivel gatinho", "incrivel_gatinho", "hã", "ha", "15232"], video: "hã.mp4", fullscreen: false, chroma: false },
         { keywords: ["cool", "127098"], video: "hum.mp4", fullscreen: false, chroma: false },
         { keywords: ["corações", "coracoes", "coração", "coracao", "heart", "5586"], video: "heart play.mp4", fullscreen: false, chroma: false },
-        { keywords: ["perfume", "tobey", "tobey emo", "5658"], video: "tobey emo.mp4", fullscreen: false, chroma: true }
+        { keywords: ["live fest 26", "live_fest_26", "livefest26", "1444192"], video: "tobey emo.mp4", fullscreen: false, chroma: true }
     ],
     followVideoFile: "follow.mp4",
     roseKeywords: ["rosa", "rose", "5655"],
@@ -421,24 +419,30 @@ function renderMemeCarousel() {
 }
 
 function initGalleryStorage() {
-    // Mantém o progresso já salvo dos demais presentes e atualiza as rosas para 8/8.
-    const storageKey = "gallery_progress_data_v3";
+    // Nova versão da galeria: zera todos os presentes e mantém Rosa em 5/8.
+    // O uso da chave v4 faz essa inicialização acontecer uma única vez;
+    // depois disso, o progresso recebido é preservado entre reinicializações.
+    const storageKey = "gallery_progress_data_v4";
 
     try {
-        const progressData = JSON.parse(localStorage.getItem(storageKey)) || {};
+        // Se a galeria v4 já existe, preserva o progresso acumulado depois desta atualização.
+        const savedProgress = localStorage.getItem(storageKey);
+        if (savedProgress) {
+            JSON.parse(savedProgress); // valida o conteúdo salvo
+            return;
+        }
+
+        const progressData = {};
 
         CONFIG.galleryGifts.forEach(item => {
-            if (progressData[item.key] === undefined) {
-                progressData[item.key] = 0;
-            }
+            progressData[item.key] = 0;
         });
 
-        // As oito rosas já estão iluminadas.
-        progressData.rosa = 8;
+        progressData.rosa = 5;
 
         localStorage.setItem(storageKey, JSON.stringify(progressData));
     } catch (error) {
-        console.warn("Não foi possível atualizar o progresso da galeria.", error);
+        console.warn("Não foi possível inicializar o progresso da galeria.", error);
     }
 }
 
@@ -446,7 +450,7 @@ function renderGalleryCarousel() {
     const track = document.getElementById("gallery-track");
     track.innerHTML = "";
 
-    const galleryProgress = JSON.parse(localStorage.getItem("gallery_progress_data_v3")) || {};
+    const galleryProgress = JSON.parse(localStorage.getItem("gallery_progress_data_v4")) || {};
     const fullGallery = [...CONFIG.galleryGifts, ...CONFIG.galleryGifts];
 
     fullGallery.forEach(item => {
@@ -649,7 +653,7 @@ function processarEventoWebSocket(raw) {
         );
 
         if (targetGift) {
-            const storageKey = "gallery_progress_data_v3";
+            const storageKey = "gallery_progress_data_v4";
             const galleryProgress = JSON.parse(localStorage.getItem(storageKey)) || {};
             const currentQty = galleryProgress[targetGift.key] || 0;
 
