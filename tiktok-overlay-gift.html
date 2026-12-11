@@ -320,6 +320,8 @@
 <div id="status">🔄 Conectando...</div>
 
 <script>
+const GALLERY_STORAGE_KEY = "gallery_progress_data_v5";
+
 const CONFIG = {
     memeList: [
         { name: "Plankton Bolado", image: "rosa.png" },
@@ -376,8 +378,6 @@ const CONFIG = {
 const overlayVideo = document.getElementById("overlay-video");
 const video = document.getElementById("video");
 
-// AUMENTO DE VOLUME DOS MEMES: 2.5 = 250% do volume original.
-// O volume nativo fica no máximo e o ganho extra é aplicado pelo Web Audio.
 video.volume = 1.0;
 const audioContext = new (window.AudioContext || window.webkitAudioContext)();
 const videoGain = audioContext.createGain();
@@ -418,39 +418,44 @@ function renderMemeCarousel() {
     });
 }
 
-function initGalleryStorage() {
-    // Nova versão da galeria: zera todos os presentes e mantém Rosa em 5/8.
-    // O uso da chave v4 faz essa inicialização acontecer uma única vez;
-    // depois disso, o progresso recebido é preservado entre reinicializações.
-    const storageKey = "gallery_progress_data_v4";
-
+function getGalleryProgress() {
     try {
-        // Se a galeria v4 já existe, preserva o progresso acumulado depois desta atualização.
-        const savedProgress = localStorage.getItem(storageKey);
-        if (savedProgress) {
-            JSON.parse(savedProgress); // valida o conteúdo salvo
-            return;
-        }
-
-        const progressData = {};
-
-        CONFIG.galleryGifts.forEach(item => {
-            progressData[item.key] = 0;
-        });
-
-        progressData.rosa = 5;
-
-        localStorage.setItem(storageKey, JSON.stringify(progressData));
+        const raw = localStorage.getItem(GALLERY_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : {};
     } catch (error) {
-        console.warn("Não foi possível inicializar o progresso da galeria.", error);
+        console.warn("Não foi possível ler o progresso da galeria.", error);
+        return {};
     }
+}
+
+function saveGalleryProgress(progressData) {
+    try {
+        localStorage.setItem(GALLERY_STORAGE_KEY, JSON.stringify(progressData));
+    } catch (error) {
+        console.warn("Não foi possível salvar o progresso da galeria.", error);
+    }
+}
+
+function initGalleryStorage() {
+    const progressData = getGalleryProgress();
+
+    CONFIG.galleryGifts.forEach(item => {
+        if (typeof progressData[item.key] !== "number") {
+            progressData[item.key] = 0;
+        }
+    });
+
+    // Garante Rosa em 8/8 sem zerar os demais itens salvos
+    progressData.rosa = Math.max(Number(progressData.rosa) || 0, 8);
+
+    saveGalleryProgress(progressData);
 }
 
 function renderGalleryCarousel() {
     const track = document.getElementById("gallery-track");
     track.innerHTML = "";
 
-    const galleryProgress = JSON.parse(localStorage.getItem("gallery_progress_data_v4")) || {};
+    const galleryProgress = getGalleryProgress();
     const fullGallery = [...CONFIG.galleryGifts, ...CONFIG.galleryGifts];
 
     fullGallery.forEach(item => {
@@ -535,7 +540,6 @@ async function processQueue() {
                 video.style.display = "block";
             }
 
-            // Retoma o áudio antes de iniciar cada meme.
             if (audioContext.state === "suspended") {
                 await audioContext.resume();
             }
@@ -577,7 +581,7 @@ async function processQueue() {
             alertImg.src = item.image;
             alertTitle.textContent = item.name.toUpperCase();
             alertPop.style.display = "flex";
-            
+
             audioAlert.currentTime = 0;
             await audioAlert.play();
 
@@ -604,7 +608,7 @@ async function processQueue() {
 
 function processarEventoWebSocket(raw) {
     let args = raw.data?.arguments || raw.data || raw.arguments || raw.event?.properties || {};
-    
+
     const eventType = String(raw.event?.type || raw.data?.type || "").toLowerCase();
     const actionName = String(raw.data?.name || raw.event?.name || args.action || "").toLowerCase();
     const triggerTypeId = Number(args.triggerTypeId || args.trigger_type_id || 0);
@@ -633,7 +637,7 @@ function processarEventoWebSocket(raw) {
                 }
             }
         } else {
-            const matchedMeme = CONFIG.memeRules.find(rule => 
+            const matchedMeme = CONFIG.memeRules.find(rule =>
                 rule.keywords.some(kw => giftInput.includes(kw))
             );
 
@@ -648,19 +652,18 @@ function processarEventoWebSocket(raw) {
             }
         }
 
-        const targetGift = CONFIG.galleryGifts.find(g => 
+        const targetGift = CONFIG.galleryGifts.find(g =>
             g.keywords.some(kw => giftInput.includes(kw))
         );
 
         if (targetGift) {
-            const storageKey = "gallery_progress_data_v4";
-            const galleryProgress = JSON.parse(localStorage.getItem(storageKey)) || {};
+            const galleryProgress = getGalleryProgress();
             const currentQty = galleryProgress[targetGift.key] || 0;
 
             if (currentQty < targetGift.max) {
                 const newQty = Math.min(targetGift.max, currentQty + repeatCount);
                 galleryProgress[targetGift.key] = newQty;
-                localStorage.setItem(storageKey, JSON.stringify(galleryProgress));
+                saveGalleryProgress(galleryProgress);
                 renderGalleryCarousel();
 
                 if (newQty >= targetGift.max && currentQty < targetGift.max) {
@@ -678,7 +681,7 @@ function conectarWebSocketNativo() {
 
     ws.onopen = () => {
         setStatus("🟢 Conectado!");
-        
+
         ws.send(JSON.stringify({
             request: "Subscribe",
             events: {
